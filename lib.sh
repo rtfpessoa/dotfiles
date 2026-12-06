@@ -79,6 +79,32 @@ prepare_workspace_git_config() {
   mkdir -p "$target"
 }
 
+# Older Stow runs folded ~/.ssh into the checkout, so files that ssh,
+# 1Password and agents create there (agent sockets, ControlMaster sockets,
+# known_hosts, 1Password/config) landed in the working tree. Replace our own
+# link with a private directory and move those machine-local entries out;
+# Stow then links only the tracked files into it.
+prepare_ssh_dir() {
+  local target="$HOME/.ssh"
+  local source="$SCRIPT_DIR/apps/.ssh"
+  local entry name
+
+  if [ -L "$target" ] && [ "$target" -ef "$source" ]; then
+    rm "$target" || return
+    mkdir -m 700 "$target" || return
+    for entry in "$source"/* "$source"/.[!.]*; do
+      [ -e "$entry" ] || [ -L "$entry" ] || continue
+      name="$(basename "$entry")"
+      if git -C "$SCRIPT_DIR" ls-files --error-unmatch "apps/.ssh/$name" >/dev/null 2>&1; then
+        continue
+      fi
+      mv -n "$entry" "$target/$name" || return
+    done
+  fi
+
+  mkdir -p -m 700 "$target"
+}
+
 # Usage: install_dotfiles dir1 dir2 dir3 ...
 # If no arguments, stows all directories.
 install_dotfiles() {
@@ -92,6 +118,9 @@ install_dotfiles() {
     # setup_core_dotfiles sets STOW_IGNORE_GITCONFIG and the git package must
     # never link over it. The aliases and settings reach those machines through
     # the user-layer include chain instead (~/.gitconfig.portable).
+    if [ "$stow_dir" = "apps" ]; then
+      prepare_ssh_dir || return
+    fi
     if [ "$stow_dir" = "git" ] && [ -n "${STOW_IGNORE_GITCONFIG:-}" ]; then
       prepare_workspace_git_config || return
       stow -R --no-folding --ignore='^\.gitconfig$' --ignore='^\.config/git/config(\.lock)?$' \
@@ -100,6 +129,51 @@ install_dotfiles() {
       stow -R -d "$SCRIPT_DIR" -t "$HOME" "$stow_dir"
     fi
   done
+}
+
+# --------------------------------------------------------------------------
+# Machine profile
+# --------------------------------------------------------------------------
+# "work" machines have Datadog access (dogbrew, AppGate, ddoghq repos, the
+# Datadog 1Password signing key). "personal" machines have none of it. The
+# marker is read by code-factory's init.sh; with no marker both repos keep
+# the work behavior, so existing work machines need no migration.
+DOTFILES_PROFILE_FILE="$HOME/.config/dotfiles/profile"
+GITCONFIG_MACHINE="$HOME/.gitconfig.machine"
+# 1Password "Personal M1" key, registered on GitHub as a signing key.
+PERSONAL_SIGNING_KEY="key::ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA7FSEjkmab1HoKCSxvKtsooTqTe5JDJ8bfFuw6I8lNe"
+# Literal tilde: git expands it when reading core.hooksPath.
+# shellcheck disable=SC2088
+PERSONAL_HOOKS_PATH="~/.config/git/hooks-passthrough"
+
+guess_machine_profile() {
+  if command -v dogbrew >/dev/null 2>&1; then
+    printf 'work\n'
+  else
+    printf 'personal\n'
+  fi
+}
+
+# Usage: setup_machine_profile work|personal
+# Personal machines override the tracked signing key and the Maat hooksPath
+# in ~/.gitconfig.machine, which the tracked ~/.gitconfig includes last.
+setup_machine_profile() {
+  local profile="$1"
+
+  case "$profile" in
+    work|personal) ;;
+    *)
+      error "Unknown machine profile '$profile' (expected work or personal)"
+      return 1
+      ;;
+  esac
+
+  mkdir -p "$(dirname "$DOTFILES_PROFILE_FILE")" || return
+  printf '%s\n' "$profile" >"$DOTFILES_PROFILE_FILE" || return
+
+  [ "$profile" = "personal" ] || return 0
+  git config --file "$GITCONFIG_MACHINE" user.signingKey "$PERSONAL_SIGNING_KEY" || return
+  git config --file "$GITCONFIG_MACHINE" core.hooksPath "$PERSONAL_HOOKS_PATH"
 }
 
 # --------------------------------------------------------------------------
@@ -426,9 +500,6 @@ install_code_factory() {
   local operation="clone" probe_dir="." origin_url repo_path
   local ssh_url="$CODE_FACTORY_SSH_REPO"
   local https_urls=("$CODE_FACTORY_REPO" "$CODE_FACTORY_MIRROR_REPO")
-
-  # mcp-auth is not a prerequisite: code-factory's init.sh auto-installs it
-  # (fetching ddoghq/ssaitch and building the binary) whenever it is missing.
 
   if [ -e "$CODE_FACTORY_DIR" ]; then
     if ! code_factory_checkout_is_valid; then

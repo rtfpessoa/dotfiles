@@ -1,0 +1,16 @@
+#!/bin/sh
+#
+# Forward a Git hook to the repository's own hooks directory.
+#
+# Machines without the code-factory Maat dispatcher set core.hooksPath here
+# (through ~/.gitconfig.machine). The tracked ~/.gitconfig points hooksPath at
+# the Maat dispatcher, and a missing hooksPath directory makes Git skip every
+# repository hook silently. Each hook name in this directory links to this
+# script, which runs <git-common-dir>/hooks/<name> when it is executable.
+
+hook="$(basename "$0")"
+common_dir="$(git rev-parse --path-format=absolute --git-common-dir)" || exit 1
+target="$common_dir/hooks/$hook"
+
+[ -x "$target" ] || exit 0
+exec "$target" "$@"

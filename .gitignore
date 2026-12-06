@@ -27,4 +27,9 @@
 /apps/.local/bin/*
 !/apps/.local/bin/code
 /apps/.ssh/known_hosts
+# Machine-local SSH state (only apps/.ssh/config is tracked).
+/apps/.ssh/1Password/
+/apps/.ssh/agent/
+/apps/.ssh/cm/
+/apps/.ssh/config.machine
 .plans/

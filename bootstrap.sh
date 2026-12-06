@@ -50,6 +50,15 @@ function set_computer_name() {
 	sudo defaults write /Library/Preferences/SystemConfiguration/com.apple.smb.server NetBIOSName -string "${name}"
 }
 
+function choose_machine_profile() {
+	local current=""
+	[ -f "$DOTFILES_PROFILE_FILE" ] && current="$(cat "$DOTFILES_PROFILE_FILE")"
+	local default="${current:-$(guess_machine_profile)}"
+	local profile=""
+	read -r -p "Machine profile, work or personal? ($default) " profile
+	setup_machine_profile "${profile:-$default}"
+}
+
 function install_macos_defaults() {
 	/bin/bash ./macos.sh
 }
@@ -83,6 +92,7 @@ function bootstrap() {
 		install_dotfiles
 		setup_git "$name" "$email"
 	fi
+	choose_machine_profile
 	read -r -p "Install vim plugins? (Y/n) " REPLY
 	[[ ! "$REPLY" =~ ^[Nn]$ ]] && setup_vim
 	read -r -p "Install AI coding configs (code-factory)? (Y/n) " REPLY

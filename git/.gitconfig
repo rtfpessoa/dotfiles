@@ -31,7 +31,8 @@ allowedSignersFile = ~/.config/git/allowed_signers
 # (rtfpessoa) and commercial repos on the Mac. Workspaces override it
 # per-org via the wmux git-auth layers; ddoghq repos override it via the
 # includeIf chain below (GitHub verifies ddoghq signatures only against
-# keys registered on the ddoghq account).
+# keys registered on the ddoghq account). Personal Macs override it, and the
+# Maat hooksPath below, in ~/.gitconfig.machine (lib.sh setup_machine_profile).
 [user]
 signingKey = key::ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHsIVmGXH+CLtcN2o+q057GdyVitr/ICmNT+OAAEuGBN
 
@@ -63,8 +64,8 @@ path = ~/.gitconfig.extras
 [include]
 path = ~/.gitconfig.home
 
-# ddoghq repos sign with the ddoghq signing key. The target is stowed from
-# apps/ (macOS only); a platform-managed workspace never loads this file (the
+# ddoghq repos sign with the ddoghq signing key. The target is machine-local
+# (no longer stowed) and optional; a platform-managed workspace never loads this file (the
 # platform owns ~/.gitconfig there and the wmux git-auth layers own ddoghq
 # signing), while a legacy workspace still running the old stow symlink does.
 # The `~`-based path keeps this file valid on Darwin and Linux either way.
