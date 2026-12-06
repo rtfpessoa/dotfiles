@@ -74,6 +74,7 @@ brew install screen
 brew install git
 brew install git-lfs
 brew install git-machete
+brew install gh
 
 # Others
 brew install fish
