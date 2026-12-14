@@ -306,7 +306,7 @@ code_factory_ssh_available() {
   if [ "$(uname -s)" != "Linux" ]; then
     # macOS bootstrap path: keep the historical check. The agent may be
     # reachable only through ssh_config IdentityAgent (1Password), and
-    # $SSH_AUTH_SOCK may point at a proxy socket (herdr) that ssh-add -l
+    # $SSH_AUTH_SOCK may point at a proxy socket that ssh-add -l
     # semantics do not describe; do not gate on ssh-add here.
     [ -n "${SSH_AUTH_SOCK:-}" ] || return 1
     CODE_FACTORY_SSH_SOCK="$SSH_AUTH_SOCK"
