@@ -19,3 +19,7 @@ add_path "$HOME/.cache/lm-studio/bin"
 add_path "$HOMEBREW_PREFIX/opt/llvm/bin"
 
 add_path "$HOME/.local/share/mise/shims"
+
+# Last, so it is searched first: only the wmux gh shim, which picks the
+# Datadog GitHub account for DataDog/ddoghq repos (see link_gh_shim in lib.sh).
+add_path "$HOME/.local/share/dotfiles/gh-shim"

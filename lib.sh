@@ -167,6 +167,24 @@ install_dotfiles() {
       stow -R ${ignore[@]+"${ignore[@]}"} -d "$SCRIPT_DIR" -t "$HOME" "$stow_dir" || return
     fi
   done
+  if [ "$(uname -s)" = Darwin ]; then
+    link_gh_shim
+  fi
+}
+
+# macOS: the wmux GitHub CLI shim (~/.local/bin/gh) picks the Datadog gh
+# account for DataDog and ddoghq repositories, but .path.darwin puts
+# Homebrew's gh ahead of ~/.local/bin. Expose only the shim through a
+# one-entry directory that .path.darwin adds last, so it is searched first;
+# moving all of ~/.local/bin ahead would also shadow dogbrew and mise tools.
+GH_SHIM_DIR="$HOME/.local/share/dotfiles/gh-shim"
+link_gh_shim() {
+  local shim="$HOME/.local/bin/gh"
+  if [ -x "$shim" ] && [[ "$(head -n 3 "$shim" 2>/dev/null)" == *wmux-managed-github-cli-shim* ]]; then
+    mkdir -p "$GH_SHIM_DIR" && ln -sfn "$shim" "$GH_SHIM_DIR/gh"
+  else
+    rm -f "$GH_SHIM_DIR/gh"
+  fi
 }
 
 # --------------------------------------------------------------------------

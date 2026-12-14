@@ -197,6 +197,12 @@ Shell configuration files (aliases, functions, exports, PATH) are split into thr
 - **`.darwin` files** (`.aliases.darwin`, etc.) — macOS-specific, sourced only on Darwin
 - **`.linux` files** (`.aliases.linux`) — Linux-specific, sourced only on Linux
 
+On macOS, `.path.darwin` puts Homebrew ahead of `~/.local/bin`, which would
+hide the wmux GitHub CLI shim (`~/.local/bin/gh`) that picks the Datadog
+account for `DataDog` and `ddoghq` repositories. `install_dotfiles` links only
+that shim into `~/.local/share/dotfiles/gh-shim/`, which `.path.darwin` puts
+first, so other repositories keep the active `gh` account.
+
 ### Add custom commands without creating a new fork
 
 If `~/.extra` exists, it will be sourced along with the other files. You can use this to add a few custom commands without the need to fork this entire repository, or to add commands you don't want to commit to a public repository.
