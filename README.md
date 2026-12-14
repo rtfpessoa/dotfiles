@@ -4,6 +4,20 @@
 
 > Sourced from [mathiasbynens/dotfiles](https://github.com/mathiasbynens/dotfiles)
 
+## Ownership and offline checks
+
+This repository owns shell entrypoints, portable preferences and OS
+prerequisites. `code-factory` owns Claude Code, Codex, Pi (including its CLI
+and packages) and their integrations. The Workspaces overlay owns the
+Datadog-specific includes and refresh sequence. On Mac, bootstrap reuses
+`~/dev/code-factory` without pulling when that checkout exists.
+
+Run `python3 -B doctor.py` from the installed checkout for offline wrapper,
+shell and deferred status checks. Broken configuration returns nonzero;
+local wrappers, drift and unverified state are reported separately.
+Use `make doctor` in code-factory for the harnesses. Neither command installs
+anything or contacts a workspace.
+
 ## Installation
 
 **Warning:** If you want to give these dotfiles a try, you should first fork this repository, review the code, and remove things you don't want or need. Don't blindly use my settings unless you know what that entails. Use at your own risk!
@@ -163,12 +177,20 @@ files are still archived to `~/.gitconfig.datadog`, and an existing
 `~/.gitconfig` stow symlink is left in place untouched.
 
 On macOS, the split added a new stow target: after pulling this change into an
-existing checkout, run `stow -R -d ~/dotfiles -t ~ git` (or `bash bootstrap.sh`).
+existing checkout, use `bash bootstrap.sh`. Its Stow step preserves regular
+Git and SSH wrappers that already include this checkout. Direct Stow may
+conflict with those files; do not adopt them into the repository.
 Until then the root includes `~/.gitconfig.portable`, a symlink that does not
 exist yet, so the aliases are missing while signing and hooks keep working. Check
 with `git config --global --includes --get alias.st`.
 
 ### Cross-platform shell configs
+
+On Workspaces, `~/.bash_profile`, `~/.bashrc` and `~/.zshrc` are regular
+files that source the managed scripts. Platform additions stay local on
+repeat installs. Before upgrading a symlink-based installation, save the
+diff in the old checkout **before** any reset. Reapply only the machine
+additions to the new wrappers, not a second copy of the managed scripts.
 
 Shell configuration files (aliases, functions, exports, PATH) are split into three variants:
 - **Base files** (`.aliases`, `.functions`, `.exports`, `.path`) — cross-platform, sourced on all systems
