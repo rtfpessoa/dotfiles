@@ -24,6 +24,9 @@
 
 # Apps
 /apps/.config/ghostty/config.local
+# Machine-local and generated Rex config.
+/apps/.config/rex/local.lua
+/apps/.config/rex/workspaces_rex.lua
 /apps/.local/bin/*
 !/apps/.local/bin/code
 /apps/.ssh/known_hosts
