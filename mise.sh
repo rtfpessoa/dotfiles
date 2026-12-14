@@ -43,10 +43,7 @@ corepack enable
 mise reshim
 npm install -g diff2html-cli
 npm install -g neovim
-npm install -g --ignore-scripts @earendil-works/pi-coding-agent
-npm install -g --ignore-scripts @earendil-works/pi-agent-core
-npm install -g --ignore-scripts @earendil-works/pi-ai
-pi install git:github.com/earendil-works/pi-review
+# code-factory owns the Pi CLI and its curated packages.
 mise reshim
 
 # Python

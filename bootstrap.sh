@@ -96,7 +96,15 @@ function bootstrap() {
 	read -r -p "Install vim plugins? (Y/n) " REPLY
 	[[ ! "$REPLY" =~ ^[Nn]$ ]] && setup_vim
 	read -r -p "Install AI coding configs (code-factory)? (Y/n) " REPLY
-	[[ ! "$REPLY" =~ ^[Nn]$ ]] && install_code_factory
+	if [[ ! "$REPLY" =~ ^[Nn]$ ]]; then
+		# Never pull into a developer checkout from bootstrap.
+		if [[ -e "$HOME/dev/code-factory/.git" && -f "$HOME/dev/code-factory/init.sh" ]]; then
+			echo "Using existing ~/dev/code-factory without updating it"
+			bash "$HOME/dev/code-factory/init.sh"
+		else
+			install_code_factory
+		fi
+	fi
 	read -r -p "Set computer name? (Y/n) " REPLY
 	[[ ! "$REPLY" =~ ^[Nn]$ ]] && set_computer_name
 	read -r -p "Install fonts? (Y/n) " REPLY

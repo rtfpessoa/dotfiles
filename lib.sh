@@ -105,6 +105,31 @@ prepare_ssh_dir() {
   mkdir -p -m 700 "$target"
 }
 
+# Workspace tooling appends PATH and login setup to these entrypoints. Give
+# it a local file; keep managed logic in the checkout so updates remain live.
+install_shell_entry() {
+  local src="$SCRIPT_DIR/$1/$2" dest="$HOME/$2" line tmp
+  printf -v line 'source %q' "$src"
+  if [ -L "$dest" ]; then
+    if [ ! "$dest" -ef "$src" ]; then
+      echo "Refusing to replace unrelated symlink: $dest" >&2
+      return 1
+    fi
+  elif [ -f "$dest" ]; then
+    if awk -v line="$line" '$0 == line {found=1} END {exit !found}' "$dest"; then
+      return 0
+    fi
+  elif [ -e "$dest" ]; then
+    return 1
+  fi
+  tmp="$(mktemp "$dest.tmp.XXXXXX")" || return
+  if [ -f "$dest" ] && [ ! -L "$dest" ]; then
+    cp -p "$dest" "$tmp" || return
+  fi
+  printf '\n# dotfiles: shell entry\n%s\n' "$line" >> "$tmp" || return
+  mv -f "$tmp" "$dest"
+}
+
 # Usage: install_dotfiles dir1 dir2 dir3 ...
 # If no arguments, stows all directories.
 install_dotfiles() {
@@ -124,9 +149,22 @@ install_dotfiles() {
     if [ "$stow_dir" = "git" ] && [ -n "${STOW_IGNORE_GITCONFIG:-}" ]; then
       prepare_workspace_git_config || return
       stow -R --no-folding --ignore='^\.gitconfig$' --ignore='^\.config/git/config(\.lock)?$' \
-        -d "$SCRIPT_DIR" -t "$HOME" "$stow_dir"
+        -d "$SCRIPT_DIR" -t "$HOME" "$stow_dir" || return
     else
-      stow -R -d "$SCRIPT_DIR" -t "$HOME" "$stow_dir"
+      # Preserve machine-owned wrappers only if they already include our file.
+      local ignore=()
+      if [[ "${STOW_LOCAL_SHELL:-}" == 1 && ( "$stow_dir" == bash || "$stow_dir" == zsh ) ]]; then
+        ignore+=('--ignore=^\.(bash_profile|bashrc|zshrc)$')
+      fi
+      if [[ "$stow_dir" == git && -f "$HOME/.gitconfig" && ! -L "$HOME/.gitconfig" ]] &&
+         git config --file "$HOME/.gitconfig" --get-all include.path |
+           awk -v src="$SCRIPT_DIR/git/.gitconfig" '$0 == src || $0 == "~/dotfiles/git/.gitconfig" {found=1} END {exit !found}'; then
+        ignore+=('--ignore=^\.gitconfig$')
+      elif [[ "$stow_dir" == apps && -f "$HOME/.ssh/config" && ! -L "$HOME/.ssh/config" ]] &&
+           awk -v src="$SCRIPT_DIR/apps/.ssh/config" 'tolower($1) == "include" && ($2 == src || $2 == "~/dotfiles/apps/.ssh/config") {found=1} END {exit !found}' "$HOME/.ssh/config"; then
+        ignore+=('--ignore=^\.ssh/config$')
+      fi
+      stow -R ${ignore[@]+"${ignore[@]}"} -d "$SCRIPT_DIR" -t "$HOME" "$stow_dir" || return
     fi
   done
 }

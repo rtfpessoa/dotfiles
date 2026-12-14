@@ -425,16 +425,16 @@ setup_core_dotfiles() {
   if [ "${DOTFILES_WORKSPACES_MANAGED:-0}" = 1 ]; then
     export STOW_IGNORE_GITCONFIG=1
   fi
-  # Workspace images ship a real ~/.bash_profile (pmux PATH shims,
-  # ~/.profile sourcing with the dogbrew setup, dogbrew init). Stow cannot
-  # replace it, and that machinery must survive: move it aside — the repo's
-  # bash/.bash_profile sources ~/.bash_profile.image back.
-  if [ -f "$HOME/.bash_profile" ] && [ ! -L "$HOME/.bash_profile" ]; then
-    info "Moving existing ~/.bash_profile to ~/.bash_profile.image"
-    mv "$HOME/.bash_profile" "$HOME/.bash_profile.image"
+  # The login profile already knows how to load the image's original file.
+  # Never overwrite an existing snapshot or rotate our wrapper into it.
+  if [ -f "$HOME/.bash_profile" ] && [ ! -L "$HOME/.bash_profile" ] &&
+     [ ! -e "$HOME/.bash_profile.image" ] && [ ! -L "$HOME/.bash_profile.image" ] &&
+     ! awk '$0 == "# dotfiles: shell entry" {found=1} END {exit !found}' "$HOME/.bash_profile"; then
+    mv "$HOME/.bash_profile" "$HOME/.bash_profile.image" || return
   fi
-  remove_if_not_symlink "$HOME/.bashrc"
-  remove_if_not_symlink "$HOME/.zshrc"
+  install_shell_entry bash .bash_profile || return
+  install_shell_entry bash .bashrc || return
+  install_shell_entry zsh .zshrc || return
 
   # fish: stow folds ~/.config/fish into a single repo symlink when the dir
   # is absent, which puts machine-local state (fish_variables, saved
@@ -460,7 +460,7 @@ setup_core_dotfiles() {
     mv "$HOME/.config/fish/config.fish" "$HOME/.config/fish/config.fish.image"
   fi
 
-  install_dotfiles bash common-sh fish git oh-my-posh vim zsh
+  STOW_LOCAL_SHELL=1 install_dotfiles bash common-sh fish git oh-my-posh vim zsh || return
   setup_git
   install_retry_helper
 }

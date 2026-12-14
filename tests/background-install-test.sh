@@ -249,8 +249,11 @@ assert_contains "$TRACE_FILE" "stow -R" \
   || fail "image ~/.bash_profile was not preserved as ~/.bash_profile.image"
 grep -q 'FIXTURE_IMAGE_BASH' "$HOME/.bash_profile.image" \
   || fail "~/.bash_profile.image lost the image marker content"
-[ ! -e "$HOME/.bash_profile" ] \
-  || fail "~/.bash_profile was left behind, blocking stow"
+for entry in .bash_profile .bashrc .zshrc; do
+  [ -f "$HOME/$entry" ] && [ ! -L "$HOME/$entry" ] || fail "$entry is not local"
+  assert_contains "$HOME/$entry" "# dotfiles: shell entry" "missing $entry wrapper"
+  printf '\n# platform addition\n' >> "$HOME/$entry"
+done
 assert_contains "$TRACE_FILE" "tmux -L dotfiles-install -f /dev/null start-server ; set-option -gw remain-on-exit failed ; new-session -d" \
   "foreground installation did not launch an isolated, fail-sticky tmux worker"
 assert_contains "$TRACE_FILE" " -e PATH=" \
@@ -275,6 +278,10 @@ first_session="$(tmux_session_from_trace "$TRACE_FILE")"
   || fail "could not parse tmux session name from trace"
 : > "$TRACE_FILE"
 JAVA_HOME=/tmp/fake-jdk25 bash "$REPO_DIR/install.sh"
+for entry in .bash_profile .bashrc .zshrc; do
+  assert_contains "$HOME/$entry" "# platform addition" "lost platform changes to $entry"
+  [ "$(awk '/^# dotfiles: shell entry$/ {n++} END {print n}' "$HOME/$entry")" = 1 ] || fail "duplicate wrapper: $entry"
+done
 
 assert_contains "$TRACE_FILE" "tmux -L dotfiles-install -f /dev/null start-server ; set-option -gw remain-on-exit failed ; new-session -d" \
   "an explicit rerun did not launch an isolated deferred update"
