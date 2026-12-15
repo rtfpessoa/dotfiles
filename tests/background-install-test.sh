@@ -99,6 +99,22 @@ command_name="$(basename "$0")"
 printf '%s %s\n' "$command_name" "$*" >> "$TRACE_FILE"
 
 case "$command_name" in
+  tmux)
+    # FAKE_TMUX_PANES: one "<session> <pane_dead>..." line per session.
+    case " $* " in
+      *" list-sessions "*)
+        [ -n "${FAKE_TMUX_PANES:-}" ] || exit 1
+        printf '%s\n' "$FAKE_TMUX_PANES" | awk '{ print $1 }'
+        ;;
+      *" list-panes "*)
+        target="$*"
+        target="${target##*-t =}"
+        target="${target%% *}"
+        printf '%s\n' "${FAKE_TMUX_PANES:-}" \
+          | awk -v s="$target" '$1 == s { for (i = 2; i <= NF; i++) print $i }'
+        ;;
+    esac
+    ;;
   uname)
     if [ "${1:-}" = "-s" ]; then
       printf 'Linux\n'
@@ -343,9 +359,27 @@ chsh_line="$(grep -n 'sudo chsh' "$TRACE_FILE" | cut -d: -f1)"
   || fail "code-factory did not run after the default-shell step"
 
 : > "$TRACE_FILE"
+FAKE_TMUX_PANES=$'dotfiles-install-20261101000000-1 1\ndotfiles-retry-20261102000000-2 1 1\ndotfiles-retry-20261215000000-3 0\ndotfiles-install-20261103000000-4 1 0\nscratch 1' \
+  bash "$REPO_DIR/install.sh" --deferred
+assert_contains "$TRACE_FILE" "tmux -L dotfiles-install kill-session -t =dotfiles-install-20261101000000-1" \
+  "the deferred worker kept a dead install session"
+assert_contains "$TRACE_FILE" "tmux -L dotfiles-install kill-session -t =dotfiles-retry-20261102000000-2" \
+  "the deferred worker kept a dead retry session"
+assert_not_contains "$TRACE_FILE" "kill-session -t =dotfiles-retry-20261215000000-3" \
+  "the deferred worker killed a session with a live pane"
+assert_not_contains "$TRACE_FILE" "kill-session -t =dotfiles-install-20261103000000-4" \
+  "the deferred worker killed a session with a live pane among dead ones"
+assert_not_contains "$TRACE_FILE" "kill-session -t =scratch" \
+  "the deferred worker killed a session it did not launch"
+assert_contains "$DOTFILES_STATE_DIR/install.status" '"state":"succeeded"' \
+  "pruning dead sessions changed the deferred result"
+
+: > "$TRACE_FILE"
 FLOCK_HELD=1 bash "$REPO_DIR/install.sh" --deferred
 assert_contains "$TRACE_FILE" "flock -n 9" \
   "overlapping deferred installation did not check the lock"
+assert_not_contains "$TRACE_FILE" "kill-session" \
+  "a worker that lost the lock pruned tmux sessions"
 assert_not_contains "$TRACE_FILE" "sudo apt-get" \
   "overlapping deferred installation continued after lock rejection"
 

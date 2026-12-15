@@ -584,6 +584,7 @@ run_deferred_install() {
   trap 'finish_deferred_install $?' EXIT
 
   info "Starting deferred dotfiles installation..."
+  prune_dead_install_sessions
   install_apt_packages
   # Binaries first: code-factory's init.sh builds the Maat bundle from
   # source, which needs cargo from the rust toolchain. Installing the
@@ -629,6 +630,35 @@ run_deferred_install() {
     return "$code_factory_status"
   fi
   return "$deferred_status"
+}
+
+# Failed workers keep their pane (remain-on-exit failed) for debugging, so
+# every failed attempt would otherwise leave a dead session on the dedicated
+# server forever. The worker that holds the lock removes earlier dotfiles
+# sessions whose panes have all exited: their output is already in the
+# appended install.log, and the running worker keeps the server alive.
+# Sessions with a live pane and sessions not named by these launchers stay.
+prune_dead_install_sessions() {
+  local sessions session panes
+  command -v tmux &>/dev/null || return 0
+  sessions="$(tmux -L "$DOTFILES_TMUX_SOCKET" list-sessions -F '#{session_name}' 2>/dev/null)" \
+    || return 0
+  while IFS= read -r session; do
+    case "$session" in
+      "$DOTFILES_TMUX_SESSION_PREFIX"-*|dotfiles-retry-*) ;;
+      *) continue ;;
+    esac
+    panes="$(tmux -L "$DOTFILES_TMUX_SOCKET" list-panes -s -t "=$session" \
+      -F '#{pane_dead}' 2>/dev/null)" || continue
+    [ -n "$panes" ] || continue
+    case $'\n'"$panes"$'\n' in
+      *$'\n0\n'*) continue ;;
+    esac
+    if tmux -L "$DOTFILES_TMUX_SOCKET" kill-session -t "=$session" 2>/dev/null; then
+      info "Removed finished tmux session $session (its output is in $DOTFILES_LOG_FILE)"
+    fi
+  done <<< "$sessions"
+  return 0
 }
 
 launch_deferred_install() {
