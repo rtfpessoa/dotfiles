@@ -150,7 +150,7 @@ GitHub is reachable with credentials; only the OAuth login needs `ssaitch`.
 
 `git/.gitconfig` is the macOS root: it includes `~/.gitconfig.portable`, keeps the
 macOS-only material (1Password `op-ssh-sign` signing, the default signing key, the
-Darwin filesystem semantics, the Maat `core.hooksPath`), and then includes
+Darwin filesystem semantics), and then includes
 `~/.gitconfig.extras`, `~/.gitconfig.home` and `~/.gitconfig.machine`, machine last.
 
 `~/.gitconfig.portable` (stowed from `git/.gitconfig.portable`) carries the aliases

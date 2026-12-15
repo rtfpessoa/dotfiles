@@ -89,18 +89,26 @@ mac_ddoghq="$(cd "$FIXTURE_DIR" && env -u GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM=
 [ "$mac_ddoghq" = "git@ddoghq.github.com:ddoghq/dd-source" ] \
   || fail "macOS ddoghq SSH routing regressed (got: $mac_ddoghq)"
 
-# Signing material, the hooks path and Darwin filesystem semantics stay in the
-# root: a pull in ~/dotfiles goes live before the new stow target is linked, so
-# losing the portable layer must cost aliases and tuning only — never signing
-# or the Maat gate — and must never leak to Linux workspaces.
+# Signing material and Darwin filesystem semantics stay in the root: a pull in
+# ~/dotfiles goes live before the new stow target is linked, so losing the
+# portable layer must cost aliases and tuning only — never signing — and must
+# never leak to Linux workspaces.
 for key in \
   gpg.ssh.program gpg.ssh.allowedSignersFile user.signingkey \
   commit.gpgsign gpg.format tag.gpgsign \
-  core.hooksPath core.ignorecase core.trustctime core.precomposeunicode; do
+  core.ignorecase core.trustctime core.precomposeunicode; do
   fixture_git config --file "$root" --get "$key" >/dev/null \
     || fail "$key must stay in git/.gitconfig"
   if fixture_git config --file "$portable" --get "$key" >/dev/null; then
     fail "$key must not leak into the portable layer"
+  fi
+done
+
+# No layer sets core.hooksPath: Git runs each repository's own hooks on macOS,
+# and the managed workspace config keeps its hooksPath.
+for layer in "$root" "$portable"; do
+  if fixture_git config --file "$layer" --get-all core.hooksPath >/dev/null; then
+    fail "$layer must not set core.hooksPath"
   fi
 done
 
@@ -185,7 +193,7 @@ fi
 
 # --- the macOS root ---------------------------------------------------------
 # On macOS the root IS the home gitconfig, and a pull in the dotfiles checkout
-# goes live before the new stow target is linked: signing and hooks must survive
+# goes live before the new stow target is linked: signing must survive
 # with the portable layer absent, and aliases must appear once it is stowed.
 mac="$FIXTURE_DIR/macos"
 mkdir -p "$mac"
@@ -203,8 +211,6 @@ fi
   || fail "the macOS root must keep the SSH signing format without the portable layer"
 [ -n "$(env -u GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM=1 HOME="$mac" git config --global --includes --get gpg.ssh.program)" ] \
   || fail "the macOS root must keep the 1Password signer without the portable layer"
-[ -n "$(env -u GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM=1 HOME="$mac" git config --global --includes --get core.hooksPath)" ] \
-  || fail "the macOS root must keep the Maat hooks path without the portable layer"
 
 ln -s "$portable" "$mac/.gitconfig.portable"
 [ "$(env -u GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM=1 HOME="$mac" git config --global --includes --get alias.st)" = "status -sb" ] \

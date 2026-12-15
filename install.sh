@@ -586,11 +586,8 @@ run_deferred_install() {
   info "Starting deferred dotfiles installation..."
   prune_dead_install_sessions
   install_apt_packages
-  # Binaries first: code-factory's init.sh builds the Maat bundle from
-  # source, which needs cargo from the rust toolchain. Installing the
-  # binaries before code-factory guarantees cargo is on disk (init.sh
-  # sources ~/.cargo/env itself, since this worker's shell does not load
-  # the stowed configs that put ~/.cargo/bin on PATH).
+  # Binaries first, so the tools code-factory's init.sh relies on are on
+  # disk before it runs.
   install_binaries
   # The remaining environment steps run before code-factory so a possible
   # authentication wait never delays them. This runs under set -e, and a

@@ -198,9 +198,10 @@ DOTFILES_PROFILE_FILE="$HOME/.config/dotfiles/profile"
 GITCONFIG_MACHINE="$HOME/.gitconfig.machine"
 # 1Password "Personal M1" key, registered on GitHub as a signing key.
 PERSONAL_SIGNING_KEY="key::ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA7FSEjkmab1HoKCSxvKtsooTqTe5JDJ8bfFuw6I8lNe"
-# Literal tilde: git expands it when reading core.hooksPath.
+# core.hooksPath that older personal-machine setups wrote to
+# ~/.gitconfig.machine; setup_machine_profile removes it.
 # shellcheck disable=SC2088
-PERSONAL_HOOKS_PATH="~/.config/git/hooks-passthrough"
+LEGACY_PERSONAL_HOOKS_PATH="~/.config/git/hooks-passthrough"
 
 guess_machine_profile() {
   if command -v dogbrew >/dev/null 2>&1; then
@@ -211,8 +212,8 @@ guess_machine_profile() {
 }
 
 # Usage: setup_machine_profile work|personal
-# Personal machines override the tracked signing key and the Maat hooksPath
-# in ~/.gitconfig.machine, which the tracked ~/.gitconfig includes last.
+# Personal machines override the tracked signing key in ~/.gitconfig.machine,
+# which the tracked ~/.gitconfig includes last.
 setup_machine_profile() {
   local profile="$1"
 
@@ -229,7 +230,9 @@ setup_machine_profile() {
 
   [ "$profile" = "personal" ] || return 0
   git config --file "$GITCONFIG_MACHINE" user.signingKey "$PERSONAL_SIGNING_KEY" || return
-  git config --file "$GITCONFIG_MACHINE" core.hooksPath "$PERSONAL_HOOKS_PATH"
+  # Drop the hook passthrough path older setups wrote; its directory is gone.
+  git config --file "$GITCONFIG_MACHINE" --fixed-value --unset-all \
+    core.hooksPath "$LEGACY_PERSONAL_HOOKS_PATH" 2>/dev/null || true
 }
 
 # --------------------------------------------------------------------------

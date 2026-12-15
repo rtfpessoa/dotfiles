@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # machine-profile-test.sh — the machine profile marker and personal git
-# overrides, the hook passthrough directory, and the ~/.ssh unfold.
+# overrides, the legacy hooksPath removal, and the ~/.ssh unfold.
 # Offline: fixture HOME and fixture checkouts, git isolated from the
 # machine's global config.
 
@@ -39,15 +39,18 @@ setup_machine_profile work
 [ "$(cat "$DOTFILES_PROFILE_FILE")" = "work" ] || fail "should record the work profile"
 [ ! -e "$HOME/.gitconfig.machine" ] || fail "should leave git overrides alone on work machines"
 
+git config --file "$HOME/.gitconfig.machine" core.hooksPath "$LEGACY_PERSONAL_HOOKS_PATH"
+git config --file "$HOME/.gitconfig.machine" --add core.hooksPath /other/hooks
 setup_machine_profile personal
 setup_machine_profile personal
 [ "$(cat "$DOTFILES_PROFILE_FILE")" = "personal" ] || fail "should record the personal profile"
 [ "$(machine_get user.signingKey)" = "$PERSONAL_SIGNING_KEY" ] \
   || fail "should set the personal signing key"
-[ "$(machine_get core.hooksPath)" = "$PERSONAL_HOOKS_PATH" ] \
-  || fail "should point hooksPath at the passthrough directory"
-[ "$(git config --file "$HOME/.gitconfig.machine" --get-all core.hooksPath | wc -l)" -eq 1 ] \
-  || fail "should stay idempotent across reruns"
+[ "$(git config --file "$HOME/.gitconfig.machine" --get-all core.hooksPath)" = "/other/hooks" ] \
+  || fail "should drop only the legacy passthrough hooksPath"
+git config --file "$HOME/.gitconfig.machine" --unset-all core.hooksPath
+setup_machine_profile personal || fail "should succeed with no hooksPath to drop"
+[ -z "$(machine_get core.hooksPath)" ] || fail "should never write a hooksPath"
 
 grep -qF "${PERSONAL_SIGNING_KEY#key::}" "$REPO_DIR/git/.config/git/allowed_signers" \
   || fail "allowed_signers should list the personal signing key"
@@ -55,41 +58,10 @@ grep -qF "${PERSONAL_SIGNING_KEY#key::}" "$REPO_DIR/git/.config/git/allowed_sign
 # --- the personal override wins over the tracked root -------------------------
 
 root_fixture="$FIXTURE_DIR/root.gitconfig"
-printf '[core]\nhooksPath = /missing/maat\n[user]\nsigningKey = tracked\n[include]\npath = %s\n' \
+printf '[user]\nsigningKey = tracked\n[include]\npath = %s\n' \
   "$HOME/.gitconfig.machine" >"$root_fixture"
-[ "$(git config --file "$root_fixture" --includes --get core.hooksPath)" = "$PERSONAL_HOOKS_PATH" ] \
-  || fail "the machine layer should override the tracked hooksPath"
 [ "$(git config --file "$root_fixture" --includes --get user.signingKey)" = "$PERSONAL_SIGNING_KEY" ] \
   || fail "the machine layer should override the tracked signing key"
-
-# --- hook passthrough ----------------------------------------------------------
-
-passthrough="$REPO_DIR/git/.config/git/hooks-passthrough"
-repo="$FIXTURE_DIR/repo"
-git init -q "$repo"
-git -C "$repo" config core.hooksPath "$passthrough"
-git -C "$repo" config user.name Test
-git -C "$repo" config user.email test@example.com
-git -C "$repo" config commit.gpgsign false
-
-git -C "$repo" commit -q --allow-empty -m "no repository hook" \
-  || fail "should allow commits when the repository has no hook"
-
-printf '#!/bin/sh\necho ran >"%s/pre-commit-ran"\n' "$FIXTURE_DIR" >"$repo/.git/hooks/pre-commit"
-chmod +x "$repo/.git/hooks/pre-commit"
-git -C "$repo" commit -q --allow-empty -m "forwarded hook"
-[ -f "$FIXTURE_DIR/pre-commit-ran" ] || fail "should forward pre-commit to the repository hook"
-
-printf '#!/bin/sh\nexit 1\n' >"$repo/.git/hooks/pre-commit"
-if git -C "$repo" commit -q --allow-empty -m "rejected" 2>/dev/null; then
-  fail "should propagate a failing repository hook"
-fi
-
-worktree="$FIXTURE_DIR/worktree"
-git -C "$repo" worktree add -q "$worktree"
-if git -C "$worktree" commit -q --allow-empty -m "worktree" 2>/dev/null; then
-  fail "should run the common-dir hook from a linked worktree"
-fi
 
 # --- ~/.ssh unfold -------------------------------------------------------------
 
