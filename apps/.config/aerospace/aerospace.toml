@@ -53,7 +53,7 @@ automatically-unhide-macos-hidden-apps = false
 # Only available since 'config-version = 2'; since then the fallback is an
 # empty array (v1 inferred these from keyboard bindings, which was error-prone).
 # Numbers 1-9 plus the workspaces that receive windows via on-window-detected:
-# B (Cursor), I (IntelliJ), M (Spotify), S (Slack), T (terminals),
+# B (Cursor), I (IntelliJ), M (Spotify), S (Slack), T (terminals, Rex, Claude),
 # V (VSCode/Obsidian), W (browsers), Z (Zoom).
 persistent-workspaces = [
   '1', '2', '3', '4', '5', '6', '7', '8', '9',
@@ -249,6 +249,14 @@ run = 'move-node-to-workspace T'
 
 [[on-window-detected]]
 if.app-id = 'com.apple.Terminal'
+run = 'move-node-to-workspace T'
+
+[[on-window-detected]]
+if.app-id = 'com.superlogical.rex'
+run = 'move-node-to-workspace T'
+
+[[on-window-detected]]
+if.app-id = 'com.anthropic.claudefordesktop'
 run = 'move-node-to-workspace T'
 
 [[on-window-detected]]
